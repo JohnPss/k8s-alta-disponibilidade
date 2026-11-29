@@ -116,6 +116,8 @@
       overflow-wrap: anywhere;
     }
 
+    .pod-technical-name { margin: 6px 0 0; font-size: .82rem; overflow-wrap: anywhere; opacity: .85; }
+
     .message {
       max-width: 720px;
       margin: 10px auto 0;
@@ -177,7 +179,7 @@
       overflow: hidden;
       padding: 12px 14px;
       border: 1px solid rgba(255, 255, 255, .58);
-      border-top: 5px solid var(--pod-color);
+      border-top: 5px solid #34577a;
       border-radius: 4px;
       background: rgba(255, 255, 255, .96);
       color: var(--ink);
@@ -213,9 +215,23 @@
     }
     .empty-state { margin: 0; padding: 16px 0; color: rgba(255, 255, 255, .82); font-size: .92rem; }
     .responses-section { margin-top: 20px; padding-bottom: 12px; }
-    .response-track { display: flex; min-height: 24px; flex-wrap: wrap; gap: 6px; }
-    .response-tile { width: 17px; height: 17px; border: 1px solid rgba(255, 255, 255, .75); border-radius: 2px; }
-    .response-tile.is-failure { background: repeating-linear-gradient(135deg, #fff 0 3px, #d7263d 3px 6px); }
+    .response-help { margin: 0 0 10px; color: rgba(255, 255, 255, .9); font-size: .82rem; }
+    .response-track { display: flex; min-height: 24px; flex-wrap: wrap; gap: 5px; }
+    .response-tile {
+      display: inline-flex;
+      width: 22px;
+      height: 22px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #d5e4f1;
+      border-radius: 3px;
+      background: #f5f8fb;
+      color: #173b5c;
+      font-size: .68rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .response-tile.is-failure { border-color: #c9233f; background: #fff; color: #a71935; }
     .rollout-section { margin-top: 20px; }
     .rollout-panel { padding: 16px 18px 14px; border-radius: 4px; background: rgba(255, 255, 255, .96); box-shadow: 0 8px 22px rgba(10, 31, 35, .13); }
     .rollout-bar { display: flex; height: 34px; overflow: hidden; border-radius: 4px; background: #e7eef2; }
@@ -288,7 +304,8 @@
     <main>
       <section class="hero" aria-labelledby="pod-name">
         <p class="eyebrow">Pod respondendo agora</p>
-        <h1 id="pod-name">{{ pod }}</h1>
+        <h1 id="pod-name">Identificando cópia...</h1>
+        <p id="pod-technical-name" class="pod-technical-name">{{ pod }}</p>
         <p id="message" class="message">{{ message }}</p>
       </section>
 
@@ -332,6 +349,7 @@
 
       <section class="responses-section" aria-labelledby="responses-title">
         <h2 id="responses-title">Últimas 40 respostas</h2>
+        <p class="response-help">A letra mostra qual cópia respondeu; × indica falha.</p>
         <div id="response-track" class="response-track" role="list" aria-label="Histórico de respostas"></div>
       </section>
     </main>
@@ -340,6 +358,7 @@
   <script>
     const fields = {
       pod: document.querySelector("#pod-name"),
+      podTechnical: document.querySelector("#pod-technical-name"),
       podIp: document.querySelector("#pod-ip"),
       node: document.querySelector("#node"),
       version: document.querySelector("#version"),
@@ -442,30 +461,41 @@
       if (!dbOk) fields.visitsNote.textContent = "último valor salvo · aguardando o banco";
     }
 
+    // Apelidos são locais à página: novos pods recebem a próxima letra.
+    function copyLabel(index) {
+      let number = index + 1;
+      let letters = "";
+      while (number > 0) {
+        number -= 1;
+        letters = String.fromCharCode(65 + number % 26) + letters;
+        number = Math.floor(number / 26);
+      }
+      return `Cópia ${letters}`;
+    }
+
     function createPodCard(podName, now) {
       const card = document.createElement("article");
       const badge = document.createElement("span");
       const prefix = document.createElement("span");
       const suffix = document.createElement("strong");
       const versionBadge = document.createElement("span");
-      const separator = podName.lastIndexOf("-");
+      const label = copyLabel(podOrder);
 
       card.className = "pod-card is-new";
-      card.style.setProperty("--pod-color", `hsl(${(podOrder * 137.5) % 360} 68% 48%)`);
       podOrder += 1;
       card.title = podName;
       badge.className = "pod-badge";
       badge.textContent = "NOVO";
-      prefix.className = "pod-prefix";
-      prefix.textContent = separator >= 0 ? podName.slice(0, separator + 1) : "POD";
-      suffix.className = "pod-suffix";
-      suffix.textContent = separator >= 0 ? podName.slice(separator + 1) : podName;
+      prefix.className = "pod-suffix";
+      prefix.textContent = label;
+      suffix.className = "pod-prefix";
+      suffix.textContent = podName;
       versionBadge.className = "pod-version";
       versionBadge.hidden = true;
       card.append(badge, prefix, suffix, versionBadge);
       fields.podGrid.querySelector(".empty-state")?.remove();
       fields.podGrid.append(card);
-      return { card, badge, versionBadge, firstSeen: now, lastSeen: now, color: card.style.getPropertyValue("--pod-color") };
+      return { card, badge, versionBadge, label, firstSeen: now, lastSeen: now };
     }
 
     async function fetchWhoami() {
@@ -495,9 +525,9 @@
         const tile = document.createElement("span");
         tile.className = response.ok ? "response-tile" : "response-tile is-failure";
         tile.setAttribute("role", "listitem");
-        tile.setAttribute("aria-label", response.ok ? `Sucesso: ${response.pod}` : "Falha");
-        tile.title = response.ok ? `Sucesso · ${response.pod}` : "Falha na requisição";
-        if (response.ok) tile.style.backgroundColor = response.color;
+        tile.textContent = response.ok ? response.label.slice("Cópia ".length) : "×";
+        tile.setAttribute("aria-label", response.ok ? `${response.label} (${response.pod}) respondeu` : "Falha na requisição");
+        tile.title = response.ok ? `${response.label} · ${response.pod}` : "Falha na requisição";
         fields.responseTrack.append(tile);
       }
     }
@@ -527,7 +557,8 @@
       }
       pod.lastSeen = now;
 
-      fields.pod.textContent = data.pod;
+      fields.pod.textContent = pod.label;
+      fields.podTechnical.textContent = data.pod;
       fields.podIp.textContent = displayValue(data.pod_ip);
       fields.node.textContent = displayValue(data.node);
       fields.version.textContent = displayValue(data.version);
@@ -539,7 +570,7 @@
       responseHistory.push({
         ok: true,
         pod: data.pod,
-        color: pod.color,
+        label: pod.label,
         version: data.version,
         versionColor: data.color
       });

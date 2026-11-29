@@ -9,6 +9,8 @@ Integrantes: João Pedro, João Vitor, Ahmed, Bernardo, Luiz, Hugo, Lucas, Thall
 Subir num cluster Kubernetes local (Minikube) uma API web com 3 réplicas exposta por Service NodePort, com PostgreSQL persistente, e demonstrar ao vivo **self-healing** (`kubectl delete pod`) e **escalabilidade** (`kubectl scale --replicas=10`).
 
 ## Documentos
+- [Roteiro prático de testes](docs/README_TESTES.md): preparação, funcionalidades, experimentos guiados e checklist
+- [Apresentação e roteiro de falas](apresentação/ROTEIRO-DE-FALAS.md): slides HTML, assets e falas com comandos da demonstração
 - [Plano completo](docs/PLANO.md): decisões de arquitetura, metodologia e checklist de conformidade
 - [Cronograma](docs/CRONOGRAMA.md): fluxo das fases e Gantt
 - [Contratos](docs/CONTRATOS.md): nomes, portas, variáveis e formatos que todos seguem
