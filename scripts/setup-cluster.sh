@@ -26,6 +26,9 @@ command -v docker >/dev/null 2>&1 || { echo "ERRO: Docker não está instalado."
 command -v minikube >/dev/null 2>&1 || { echo "ERRO: Minikube não está instalado."; exit 1; }
 command -v kubectl >/dev/null 2>&1 || { echo "ERRO: Kubectl não está instalado."; exit 1; }
 
+# Desativa emojis e cores nas mensagens do Minikube executado por este script.
+export MINIKUBE_IN_STYLE=false
+
 echo "==> 2. Iniciando cluster Minikube (Driver: $DRIVER, CNI: $CNI, CPUs: $CPUS, RAM: ${MEMORY}MB)..."
 minikube start \
   --driver="$DRIVER" \
