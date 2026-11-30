@@ -28,10 +28,10 @@ export MINIKUBE_IN_STYLE=false
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != "dumb" ]]; then
   C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
   C_RED=$'\033[31m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'
-  C_BLUE=$'\033[34m'; C_CYAN=$'\033[36m'; C_INV=$'\033[7m'
+  C_BLUE=$'\033[34m'; C_CYAN=$'\033[36m'
 else
   C_RESET=''; C_BOLD=''; C_DIM=''; C_RED=''; C_GREEN=''; C_YELLOW=''
-  C_BLUE=''; C_CYAN=''; C_INV=''
+  C_BLUE=''; C_CYAN=''
 fi
 
 _demo_cols="${COLUMNS:-}"
@@ -62,16 +62,16 @@ _demo_err()  { printf '%s%s%s\n' "$C_RED$C_BOLD" "$*" "$C_RESET"; }
 # ---------------------------------------------------------------------------
 # Passos do roteiro (os 8 blocos obrigatórios do ROTEIRO-DE-FALAS.md)
 # ---------------------------------------------------------------------------
-S_SLIDE=(); S_WHO=(); S_NAME=(); S_EXP=(); S_CMDS=(); S_STATUS=()
+S_SLIDE=(); S_NAME=(); S_EXP=(); S_CMDS=(); S_STATUS=()
 
-_demo_step() { # slide, pessoa, nome, resultado esperado; comandos pela entrada padrão
+_demo_step() { # slide (uso interno na CLI), nome, resultado esperado; comandos pela entrada padrão
   local _cmds=''
   IFS= read -r -d '' _cmds || true
-  S_SLIDE+=("$1"); S_WHO+=("$2"); S_NAME+=("$3"); S_EXP+=("$4")
+  S_SLIDE+=("$1"); S_NAME+=("$2"); S_EXP+=("$3")
   S_CMDS+=("${_cmds%$'\n'}"); S_STATUS+=("")
 }
 
-_demo_step "Prep" "Responsável pelo computador" "Preparação antes do cronômetro" \
+_demo_step "Prep" "Preparação antes do cronômetro" \
   "Contexto minikube, nó Ready, 3 pods da API e postgres-0 prontos; HPA: \"No resources found\". Abra o painel pela URL impressa." <<'EOF'
 kubectl config current-context
 kubectl get nodes
@@ -82,7 +82,7 @@ printf 'URL da API: %s\n' "$URL"
 kubectl get deployment api -n ha-demo -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].image}{"\n"}'
 EOF
 
-_demo_step 9 "João Vitor" "Deploy declarativo" \
+_demo_step 9 "Deploy declarativo" \
   "Nó Ready; rollout concluído; 3 pods api-... e postgres-0 prontos, Service api na porta 30080, PVC data-postgres-0 Bound. \"unchanged\" = já estava aplicado." <<'EOF'
 kubectl get nodes -o wide
 ./scripts/deploy.sh
@@ -90,14 +90,14 @@ kubectl get pods,svc,pvc -n ha-demo
 kubectl logs -n ha-demo deployment/api -c wait-for-postgres --tail=12
 EOF
 
-_demo_step 10 "Lucas" "Bilheteria e balanceamento" \
+_demo_step 10 "Bilheteria e balanceamento" \
   "A coluna POD mostra mais de uma cópia e VISITAS tende a crescer. Fica rodando: após umas 20 linhas, Ctrl+C para só o tráfego." <<'EOF'
 kubectl get pods -n ha-demo -l app=api
 URL=$(minikube service api -n ha-demo --url)
 INTERVAL=0.4 ./scripts/traffic.sh
 EOF
 
-_demo_step 12 "João Pedro" "Remover um pod" \
+_demo_step 12 "Remover um pod" \
   "O pod apagado entra em Terminating, surge outro com nome diferente e o Deployment volta a 3/3 prontos." <<'EOF'
 kubectl get deployment api -n ha-demo
 POD=$(kubectl get pods -n ha-demo -l app=api -o jsonpath='{.items[0].metadata.name}')
@@ -107,14 +107,14 @@ kubectl rollout status deployment/api -n ha-demo --timeout=90s
 kubectl get pods -n ha-demo -l app=api
 EOF
 
-_demo_step 14 "João Pedro" "Política de rede" \
+_demo_step 14 "Política de rede" \
   "postgres-0 pronto; a API imprime PERMITIDO; o intruso sofre timeout e imprime BLOQUEADO." <<'EOF'
 kubectl get pod postgres-0 -n ha-demo
 kubectl exec -n ha-demo deployment/api -- python -c 'import socket; s=socket.create_connection(("postgres",5432),timeout=3); print("PERMITIDO"); s.close()'
 kubectl run intruso --rm -i --restart=Never -n ha-demo --image=busybox:1.36 --image-pull-policy=IfNotPresent -- sh -c 'nc -zv -w 2 postgres 5432 || echo BLOQUEADO'
 EOF
 
-_demo_step 15 "Ahmed" "Escala manual: subida de 3 para 10" \
+_demo_step 15 "Escala manual: subida de 3 para 10" \
   "READY 10/10 no Deployment e o Service no mesmo endereço. O painel pode descobrir as cópias com atraso." <<'EOF'
 kubectl delete hpa api -n ha-demo --ignore-not-found
 kubectl get deployment api -n ha-demo
@@ -124,14 +124,14 @@ kubectl get deployment api -n ha-demo
 kubectl get pods -n ha-demo -l app=api
 EOF
 
-_demo_step 15 "Ahmed" "Escala manual: volta para 3" \
+_demo_step 15 "Escala manual: volta para 3" \
   "READY 3/3." <<'EOF'
 kubectl scale deployment api -n ha-demo --replicas=3
 kubectl rollout status deployment/api -n ha-demo --timeout=90s
 kubectl get deployment api -n ha-demo
 EOF
 
-_demo_step 17 "Bernardo" "Queda do PostgreSQL" \
+_demo_step 17 "Queda do PostgreSQL" \
   "Contagem depois igual ou maior que a anterior, e os dois UIDs do PVC idênticos." <<'EOF'
 ANTES=$(kubectl exec -n ha-demo postgres-0 -- psql -U app -d appdb -tAc 'SELECT count(*) FROM visits;')
 PVC_ANTES=$(kubectl get pvc data-postgres-0 -n ha-demo -o jsonpath='{.metadata.uid}')
@@ -164,11 +164,8 @@ _demo_split() { # $1 = índice do passo; preenche _demo_entries com um comando p
   return 0
 }
 
-_demo_label() { # $1 = índice; "Slide 12 · João Pedro · Remover um pod"
-  local _s="${S_SLIDE[$1]}" _t
-  if [[ "$_s" == "Prep" ]]; then _t="Preparação"; else _t="Slide $_s"; fi
-  _t+=" · ${S_WHO[$1]} · ${S_NAME[$1]}"
-  printf '%s' "$_t"
+_demo_label() { # $1 = índice; "Passo 2 de 8 · Deploy declarativo"
+  printf 'Passo %d de %d · %s' "$(($1 + 1))" "$S_TOTAL" "${S_NAME[$1]}"
 }
 
 _demo_print_cmd() { # $1 = comando; $2 = prefixo; imprime como no terminal ($ e >)
@@ -186,12 +183,7 @@ _demo_show_step() { # $1 = índice
   local _i="$1" _e
   echo
   _demo_rule "$_demo_ch_heavy" "$C_BLUE"
-  local _s="${S_SLIDE[$_i]}"
-  [[ "$_s" == "Prep" ]] && _s="Preparação" || _s="Slide $_s"
-  printf ' %s %s %s  %s%s%s  %s(passo %d de %d)%s\n' \
-    "$C_INV$C_BOLD" "$_s" "$C_RESET" "$C_BOLD" "${S_WHO[$_i]}" "$C_RESET" \
-    "$C_DIM" "$((_i + 1))" "$S_TOTAL" "$C_RESET"
-  printf ' %s%s%s\n' "$C_BOLD" "${S_NAME[$_i]}" "$C_RESET"
+  printf ' %s%s%s\n' "$C_BOLD" "$(_demo_label "$_i")" "$C_RESET"
   _demo_rule "$_demo_ch_light" "$C_DIM"
   _demo_split "$_i"
   for _e in "${_demo_entries[@]}"; do
@@ -203,19 +195,28 @@ _demo_show_step() { # $1 = índice
 }
 
 _demo_list() { # $1 = índice atual (-1 = nenhum)
-  local _i _mark _st
-  echo
-  printf '%sPassos do roteiro (%d):%s\n' "$C_BOLD" "$S_TOTAL" "$C_RESET"
+  local _i _mark _st _has_st=0
   for (( _i = 0; _i < S_TOTAL; _i++ )); do
+    [[ -n "${S_STATUS[$_i]}" ]] && { _has_st=1; break; }
+  done
+  echo
+  printf '%sPassos da demo (%d):%s\n' "$C_BOLD" "$S_TOTAL" "$C_RESET"
+  for (( _i = 0; _i < S_TOTAL; _i++ )); do
+    if (( $1 < 0 && ! _has_st )); then
+      printf '  %d. %s\n' "$((_i + 1))" "${S_NAME[$_i]}"
+      continue
+    fi
     _mark='  '; [[ "$_i" == "$1" ]] && _mark='->'
-    _st="${S_STATUS[$_i]}"
-    case "$_st" in
-      feito)  _st="${C_GREEN}[feito]${C_RESET}  " ;;
-      pulado) _st="${C_DIM}[pulado]${C_RESET} " ;;
-      falhou) _st="${C_RED}[falhou]${C_RESET} " ;;
-      *)      _st='         ' ;;
-    esac
-    printf '%s%s %2d. %s%s%s\n' "$C_BOLD" "$_mark" "$((_i + 1))" "$C_RESET" "$_st" "$(_demo_label "$_i")"
+    _st=''
+    if (( _has_st )); then
+      case "${S_STATUS[$_i]}" in
+        feito)  _st="${C_GREEN}[feito]${C_RESET}  " ;;
+        pulado) _st="${C_DIM}[pulado]${C_RESET} " ;;
+        falhou) _st="${C_RED}[falhou]${C_RESET} " ;;
+        *)      _st='         ' ;;
+      esac
+    fi
+    printf '%s%s %d. %s%s%s\n' "$C_BOLD" "$_mark" "$((_i + 1))" "$C_RESET" "$_st" "${S_NAME[$_i]}"
   done
 }
 
@@ -284,7 +285,7 @@ _demo_run_step() { # $1 = índice; executa todos os comandos do passo (ou simula
   _n=${#_cmds[@]}
   echo
   if [[ "$_demo_mode" == dry ]]; then
-    printf '%s>>> Rodando (ensaio): %s%s\n' "$C_BOLD$C_YELLOW" "$(_demo_label "$_i")" "$C_RESET"
+    printf '%s>>> Rodando (ensaio) passo %d de %d · %s%s\n' "$C_BOLD$C_YELLOW" "$((_i + 1))" "$S_TOTAL" "${S_NAME[$_i]}" "$C_RESET"
     for _e in "${_cmds[@]}"; do
       echo
       _demo_print_cmd "$_e" ""
@@ -296,7 +297,7 @@ _demo_run_step() { # $1 = índice; executa todos os comandos do passo (ou simula
     _demo_ok "Passo concluído."
     return 0
   fi
-  printf '%s>>> Rodando: %s%s\n' "$C_BOLD$C_BLUE" "$(_demo_label "$_i")" "$C_RESET"
+  printf '%s>>> Rodando passo %d de %d · %s%s\n' "$C_BOLD$C_BLUE" "$((_i + 1))" "$S_TOTAL" "${S_NAME[$_i]}" "$C_RESET"
   while (( _k < _n )); do
     _e="${_cmds[$_k]}"
     echo
@@ -446,27 +447,14 @@ trap 'exit 129' HUP
 trap _demo_on_int_menu INT
 
 if [[ "$_demo_mode" == dry ]]; then
-  _demo_rule "$_demo_ch_heavy" "$C_YELLOW"
-  printf ' %sMODO ENSAIO (--dry-run): nada será executado.%s\n' "$C_YELLOW$C_BOLD" "$C_RESET"
-  printf ' Raiz do repositório: %s\n' "$REPO_ROOT"
-  printf ' %sEnter simula o passo mostrado; p pula, v volta, r repete o último, l lista, q sai.%s\n' "$C_DIM" "$C_RESET"
-  _demo_rule "$_demo_ch_heavy" "$C_YELLOW"
+  printf '%sMODO ENSAIO (--dry-run): nada será executado.%s\n' "$C_YELLOW$C_BOLD" "$C_RESET"
 else
-  _demo_rule "$_demo_ch_heavy" "$C_BLUE"
-  printf ' %sRoteiro guiado da demo · Kubernetes e alta disponibilidade (G3)%s\n' "$C_BOLD" "$C_RESET"
-  printf ' Raiz do repositório: %s\n' "$REPO_ROOT"
-  printf ' %sEnter roda o passo mostrado; p pula, v volta, r repete o último, l lista, q sai.%s\n' "$C_DIM" "$C_RESET"
-  printf ' %sCtrl+C durante um comando para só aquele comando.%s\n' "$C_DIM" "$C_RESET"
-  _demo_rule "$_demo_ch_heavy" "$C_BLUE"
-
   if ! command -v kubectl >/dev/null 2>&1; then
     _demo_err "ERRO: kubectl não encontrado no PATH."
     exit 1
   fi
   _demo_ctx="$(kubectl config current-context 2>/dev/null || true)"
-  if [[ "$_demo_ctx" == "minikube" ]]; then
-    printf ' Contexto do kubectl: %s%s%s\n' "$C_GREEN$C_BOLD" "$_demo_ctx" "$C_RESET"
-  else
+  if [[ "$_demo_ctx" != "minikube" ]]; then
     _demo_warn "ATENÇÃO: o contexto do kubectl é '${_demo_ctx:-nenhum}', não 'minikube'."
     _demo_warn "Os comandos do roteiro vão alterar ESSE cluster."
     _demo_ask "Continuar mesmo assim? s = sim | qualquer outra tecla = sair"
