@@ -106,6 +106,24 @@
       text-transform: uppercase;
     }
 
+    .hero-pod {
+      display: inline-flex;
+      max-width: 100%;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .hero-swatch {
+      width: 22px;
+      height: 22px;
+      flex: 0 0 22px;
+      border: 3px solid rgba(255, 255, 255, .92);
+      border-radius: 50%;
+      box-shadow: 0 2px 10px rgba(10, 31, 35, .28);
+      transition: background-color 220ms ease;
+    }
+
     h1 {
       max-width: 100%;
       margin: 0;
@@ -116,7 +134,13 @@
       overflow-wrap: anywhere;
     }
 
-    .pod-technical-name { margin: 6px 0 0; font-size: .82rem; overflow-wrap: anywhere; opacity: .85; }
+    .pod-technical-name {
+      margin: 6px 0 0;
+      font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: .84rem;
+      overflow-wrap: anywhere;
+      opacity: .88;
+    }
 
     .message {
       max-width: 720px;
@@ -179,17 +203,65 @@
       overflow: hidden;
       padding: 12px 14px;
       border: 1px solid rgba(255, 255, 255, .58);
-      border-top: 5px solid #34577a;
+      border-top: 6px solid var(--pod-color, #34577a);
       border-radius: 4px;
       background: rgba(255, 255, 255, .96);
       color: var(--ink);
       box-shadow: 0 8px 22px rgba(10, 31, 35, .13);
-      transition: background-color 350ms ease, filter 350ms ease, opacity 350ms ease;
+      transition: background-color 350ms ease, border-color 350ms ease, filter 350ms ease, opacity 350ms ease;
     }
-    .pod-card.is-stale { filter: grayscale(1); opacity: .68; }
+    .pod-card.is-stale {
+      border-color: #f2aaa4;
+      border-top-color: #d7263d;
+      background: #fde8e6;
+      opacity: .84;
+    }
+    .pod-card.is-stale .pod-dot { background: #d7263d; opacity: .55; }
+    .pod-card.is-stale .pod-suffix {
+      color: #9d2824;
+      text-decoration: line-through;
+      text-decoration-thickness: 2.5px;
+    }
+    .pod-card.is-stale .pod-prefix { color: #8c4a47; text-decoration: line-through; }
+    .pod-card.is-stale .pod-badge { background: #d7263d; }
+    .pod-card.is-stale .pod-version { filter: grayscale(1); opacity: .6; }
     .pod-card.is-new { animation: appear 400ms ease both; }
-    .pod-prefix { display: block; overflow: hidden; color: var(--muted); font-size: .72rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-    .pod-suffix { display: block; margin-top: 6px; overflow: hidden; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
+    .pod-heading {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+      padding-right: 50px;
+    }
+    .pod-dot {
+      width: 12px;
+      height: 12px;
+      flex: 0 0 12px;
+      border-radius: 50%;
+      background: var(--pod-color, #34577a);
+      box-shadow: 0 0 0 2px rgba(16, 38, 41, .08);
+    }
+    .pod-prefix {
+      display: block;
+      margin-top: 6px;
+      overflow: hidden;
+      color: var(--muted);
+      font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: .72rem;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pod-suffix {
+      display: block;
+      overflow: hidden;
+      font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+      font-weight: 800;
+      letter-spacing: -.03em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .pod-badge {
       position: absolute;
       top: 11px;
@@ -216,22 +288,29 @@
     .empty-state { margin: 0; padding: 16px 0; color: rgba(255, 255, 255, .82); font-size: .92rem; }
     .responses-section { margin-top: 20px; padding-bottom: 12px; }
     .response-help { margin: 0 0 10px; color: rgba(255, 255, 255, .9); font-size: .82rem; }
-    .response-track { display: flex; min-height: 24px; flex-wrap: wrap; gap: 5px; }
+    .response-track { display: flex; min-height: 26px; flex-wrap: wrap; gap: 5px; }
     .response-tile {
       display: inline-flex;
-      width: 22px;
-      height: 22px;
+      width: 24px;
+      height: 24px;
       align-items: center;
       justify-content: center;
-      border: 1px solid #d5e4f1;
-      border-radius: 3px;
-      background: #f5f8fb;
-      color: #173b5c;
-      font-size: .68rem;
+      border: 1.5px solid rgba(255, 255, 255, .86);
+      border-radius: 4px;
+      background: #34577a;
+      color: #fff;
+      font-size: .74rem;
       font-weight: 800;
       line-height: 1;
+      text-shadow: 0 1px 1px rgba(10, 31, 35, .35);
+      box-shadow: 0 1px 3px rgba(10, 31, 35, .2);
     }
-    .response-tile.is-failure { border-color: #c9233f; background: #fff; color: #a71935; }
+    .response-tile.is-failure {
+      border-color: #fff;
+      background: repeating-linear-gradient(135deg, #9d1c2f 0 4px, #d7263d 4px 8px);
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+    }
     .rollout-section { margin-top: 20px; }
     .rollout-panel { padding: 16px 18px 14px; border-radius: 4px; background: rgba(255, 255, 255, .96); box-shadow: 0 8px 22px rgba(10, 31, 35, .13); }
     .rollout-bar { display: flex; height: 34px; overflow: hidden; border-radius: 4px; background: #e7eef2; }
@@ -268,6 +347,9 @@
     body.is-light .metric { border-color: rgba(16, 38, 41, .2); background: rgba(255, 255, 255, .82); color: var(--ink); }
     body.is-light .metric-label,
     body.is-light .empty-state { color: rgba(16, 38, 41, .72); }
+    body.is-light .hero-swatch { border-color: rgba(16, 38, 41, .75); }
+    body.is-light .response-help { color: rgba(16, 38, 41, .78); }
+    body.is-light .response-tile { border-color: rgba(16, 38, 41, .28); }
 
     @media (max-width: 760px) {
       body { padding: 18px 18px 28px; }
@@ -304,7 +386,10 @@
     <main>
       <section class="hero" aria-labelledby="pod-name">
         <p class="eyebrow">Pod respondendo agora</p>
-        <h1 id="pod-name">Identificando cópia...</h1>
+        <div class="hero-pod">
+          <span id="pod-swatch" class="hero-swatch" aria-hidden="true" hidden></span>
+          <h1 id="pod-name">Identificando cópia...</h1>
+        </div>
         <p id="pod-technical-name" class="pod-technical-name">{{ pod }}</p>
         <p id="message" class="message">{{ message }}</p>
       </section>
@@ -349,7 +434,7 @@
 
       <section class="responses-section" aria-labelledby="responses-title">
         <h2 id="responses-title">Últimas 40 respostas</h2>
-        <p class="response-help">A letra mostra qual cópia respondeu; × indica falha.</p>
+        <p class="response-help">A cor e a letra mostram qual cópia respondeu; × indica falha.</p>
         <div id="response-track" class="response-track" role="list" aria-label="Histórico de respostas"></div>
       </section>
     </main>
@@ -358,6 +443,7 @@
   <script>
     const fields = {
       pod: document.querySelector("#pod-name"),
+      podSwatch: document.querySelector("#pod-swatch"),
       podTechnical: document.querySelector("#pod-technical-name"),
       podIp: document.querySelector("#pod-ip"),
       node: document.querySelector("#node"),
@@ -379,6 +465,26 @@
       rolloutBar: document.querySelector("#rollout-bar"),
       rolloutNote: document.querySelector("#rollout-note")
     };
+
+    const STALE_AFTER_MS = 8000;
+    const REMOVE_AFTER_MS = 25000;
+    const NEW_BADGE_MS = 8000;
+
+    // Paleta fixa com alto contraste para projetor (evita o azul do fundo e amarelo claro).
+    const POD_PALETTE = [
+      "#0b875b",
+      "#d45500",
+      "#7c3aed",
+      "#db2777",
+      "#0f766e",
+      "#dc2626",
+      "#b45309",
+      "#4338ca",
+      "#4d7c0f",
+      "#a21caf",
+      "#be123c",
+      "#0e7490"
+    ];
 
     const pods = new Map();
     const responseHistory = [];
@@ -461,7 +567,7 @@
       if (!dbOk) fields.visitsNote.textContent = "último valor salvo · aguardando o banco";
     }
 
-    // Apelidos são locais à página: novos pods recebem a próxima letra.
+    // Apelidos e cores são locais à página: novos pods recebem a próxima letra e cor.
     function copyLabel(index) {
       let number = index + 1;
       let letters = "";
@@ -473,29 +579,43 @@
       return `Cópia ${letters}`;
     }
 
+    function podColor(index) {
+      if (index < POD_PALETTE.length) return POD_PALETTE[index];
+      const hue = Math.round(((index - POD_PALETTE.length + 1) * 137.508) % 360);
+      return `hsl(${hue} 70% 38%)`;
+    }
+
     function createPodCard(podName, now) {
       const card = document.createElement("article");
       const badge = document.createElement("span");
-      const prefix = document.createElement("span");
-      const suffix = document.createElement("strong");
+      const heading = document.createElement("div");
+      const dot = document.createElement("span");
+      const labelEl = document.createElement("strong");
+      const technicalEl = document.createElement("span");
       const versionBadge = document.createElement("span");
       const label = copyLabel(podOrder);
+      const color = podColor(podOrder);
 
       card.className = "pod-card is-new";
+      card.style.setProperty("--pod-color", color);
       podOrder += 1;
-      card.title = podName;
+      card.title = `${label} · ${podName}`;
       badge.className = "pod-badge";
       badge.textContent = "NOVO";
-      prefix.className = "pod-suffix";
-      prefix.textContent = label;
-      suffix.className = "pod-prefix";
-      suffix.textContent = podName;
+      heading.className = "pod-heading";
+      dot.className = "pod-dot";
+      dot.setAttribute("aria-hidden", "true");
+      labelEl.className = "pod-suffix";
+      labelEl.textContent = label;
+      heading.append(dot, labelEl);
+      technicalEl.className = "pod-prefix";
+      technicalEl.textContent = podName;
       versionBadge.className = "pod-version";
       versionBadge.hidden = true;
-      card.append(badge, prefix, suffix, versionBadge);
+      card.append(badge, heading, technicalEl, versionBadge);
       fields.podGrid.querySelector(".empty-state")?.remove();
       fields.podGrid.append(card);
-      return { card, badge, versionBadge, label, firstSeen: now, lastSeen: now };
+      return { card, badge, versionBadge, label, color, firstSeen: now, lastSeen: now };
     }
 
     async function fetchWhoami() {
@@ -516,7 +636,7 @@
       fields.requestCount.textContent = String(requestCount);
       fields.failureCount.textContent = String(failureCount);
       fields.averageTime.textContent = average === null ? "— ms" : `${Math.round(average)} ms`;
-      fields.activeCount.textContent = String([...pods.values()].filter(pod => Date.now() - pod.lastSeen <= 8000).length);
+      fields.activeCount.textContent = String([...pods.values()].filter(pod => Date.now() - pod.lastSeen <= STALE_AFTER_MS).length);
     }
 
     function renderResponseHistory() {
@@ -528,6 +648,7 @@
         tile.textContent = response.ok ? response.label.slice("Cópia ".length) : "×";
         tile.setAttribute("aria-label", response.ok ? `${response.label} (${response.pod}) respondeu` : "Falha na requisição");
         tile.title = response.ok ? `${response.label} · ${response.pod}` : "Falha na requisição";
+        if (response.ok) tile.style.backgroundColor = response.color;
         fields.responseTrack.append(tile);
       }
     }
@@ -536,13 +657,20 @@
       const now = Date.now();
       for (const [podName, pod] of pods) {
         const silence = now - pod.lastSeen;
-        if (silence > 15000) {
+        if (silence > REMOVE_AFTER_MS) {
           pod.card.remove();
           pods.delete(podName);
           continue;
         }
-        pod.card.classList.toggle("is-stale", silence > 8000);
-        pod.badge.hidden = now - pod.firstSeen >= 6000;
+        const stale = silence > STALE_AFTER_MS;
+        pod.card.classList.toggle("is-stale", stale);
+        if (stale) {
+          pod.badge.textContent = "SAIU";
+          pod.badge.hidden = false;
+        } else {
+          pod.badge.textContent = "NOVO";
+          pod.badge.hidden = now - pod.firstSeen >= NEW_BADGE_MS;
+        }
       }
       updateMetrics();
       setTimeout(updatePodLifecycle, 250);
@@ -558,6 +686,8 @@
       pod.lastSeen = now;
 
       fields.pod.textContent = pod.label;
+      fields.podSwatch.hidden = false;
+      fields.podSwatch.style.backgroundColor = pod.color;
       fields.podTechnical.textContent = data.pod;
       fields.podIp.textContent = displayValue(data.pod_ip);
       fields.node.textContent = displayValue(data.node);
@@ -571,6 +701,7 @@
         ok: true,
         pod: data.pod,
         label: pod.label,
+        color: pod.color,
         version: data.version,
         versionColor: data.color
       });
