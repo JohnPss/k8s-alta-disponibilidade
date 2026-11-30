@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Roteiro guiado da demo no terminal: mostra o próximo comando do roteiro de falas,
-# roda ao apertar Enter, mostra o resultado e já exibe o passo seguinte, sempre na ordem.
+# Roteiro guiado da demo no terminal: mostra o comando do roteiro de falas,
+# roda ao apertar Enter, pausa no resultado e só exibe o passo seguinte ao apertar Enter.
 # Os comandos são os blocos do apresentação/ROTEIRO-DE-FALAS.md (slides 9 a 17).
 #
 # Uso: ./scripts/demo.sh            começa do início (preparação)
 #      ./scripts/demo.sh 12         começa no slide 12
 #      ./scripts/demo.sh --list     lista os passos
-#      ./scripts/demo.sh --dry-run [slide]   mostra tudo e não executa nada (ensaio sem cluster)
+#      ./scripts/demo.sh --dry-run [slide]   ensaio interativo sem executar comandos (sem cluster)
 #
 # Teclas (seguidas de Enter): Enter = roda | p = pula | v = volta um passo
 #                             r = repete o último passo rodado | l = lista | q = sai
@@ -294,14 +294,6 @@ _demo_list() { # $1 = índice atual (-1 = nenhum)
   done
 }
 
-_demo_next_line() { # $1 = índice do próximo passo
-  if (( $1 < S_TOTAL )); then
-    printf '\n%sPróximo:%s %s\n' "$C_BOLD$C_YELLOW" "$C_RESET" "$(_demo_label "$1")"
-  else
-    printf '\n%sPróximo:%s fim do roteiro.\n' "$C_BOLD$C_YELLOW" "$C_RESET"
-  fi
-}
-
 # ---------------------------------------------------------------------------
 # Carga do slide 16 (load-hpa.sh em segundo plano)
 # ---------------------------------------------------------------------------
@@ -454,12 +446,25 @@ _demo_quit() {
   exit 0
 }
 
-_demo_run_step() { # $1 = índice; executa todos os comandos do passo
+_demo_run_step() { # $1 = índice; executa todos os comandos do passo (ou simula em --dry-run)
   local _i="$1" _k=0 _n _fails=0 _e
   _demo_split "$_i"
   local _cmds=("${_demo_entries[@]}")
   _n=${#_cmds[@]}
   echo
+  if [[ "$_demo_mode" == dry ]]; then
+    printf '%s>>> Rodando (ensaio): %s%s\n' "$C_BOLD$C_YELLOW" "$(_demo_label "$_i")" "$C_RESET"
+    for _e in "${_cmds[@]}"; do
+      echo
+      _demo_print_entry "$_e" ""
+    done
+    echo
+    printf '%s(ensaio: nenhum comando foi executado)%s\n' "$C_DIM" "$C_RESET"
+    echo
+    S_STATUS[_i]=feito
+    _demo_ok "Passo concluído."
+    return 0
+  fi
   printf '%s>>> Rodando: %s%s\n' "$C_BOLD$C_BLUE" "$(_demo_label "$_i")" "$C_RESET"
   while (( _k < _n )); do
     _e="${_cmds[$_k]}"
@@ -507,6 +512,44 @@ _demo_run_step() { # $1 = índice; executa todos os comandos do passo
   return 0
 }
 
+_demo_pause_after_step() { # pausa no resultado; só exibe o próximo passo ao apertar Enter
+  local _opts
+  while true; do
+    if (( _demo_cur < S_TOTAL )); then
+      _opts="Enter = ver próximo passo | r = repetir | l = lista | q = sair"
+    else
+      _opts="Enter = concluir guia | r = repetir | l = lista | q = sair"
+    fi
+    _demo_ask "$_opts"
+    case "$_demo_key" in
+      '')
+        if (( _demo_cur >= S_TOTAL )); then
+          echo
+          _demo_rule "$_demo_ch_heavy" "$C_GREEN"
+          printf ' %sFim do roteiro.%s\n' "$C_GREEN$C_BOLD" "$C_RESET"
+          _demo_rule "$_demo_ch_heavy" "$C_GREEN"
+          exit 0
+        fi
+        return 0
+        ;;
+      r)
+        _demo_info "Repetindo: $(_demo_label "$_demo_last_run")"
+        _demo_run_step "$_demo_last_run"
+        ;;
+      l)
+        if (( _demo_cur < S_TOTAL )); then
+          _demo_list "$_demo_cur"
+        else
+          _demo_list -1
+        fi
+        echo
+        ;;
+      q) _demo_quit ;;
+      *) _demo_warn "Opção inválida: '$_demo_key'. Use Enter, r, l ou q." ;;
+    esac
+  done
+}
+
 # ---------------------------------------------------------------------------
 # Saída: sempre para a carga do slide 16, se estiver rodando.
 # ---------------------------------------------------------------------------
@@ -534,7 +577,7 @@ _demo_usage() {
   cat <<'EOF'
 Uso: ./scripts/demo.sh [slide]            roda o roteiro guiado (padrão: desde a preparação)
      ./scripts/demo.sh --list             lista os passos
-     ./scripts/demo.sh --dry-run [slide]  mostra tudo e não executa nada (ensaio sem cluster)
+     ./scripts/demo.sh --dry-run [slide]  ensaio interativo sem executar comandos (sem cluster)
 
 Teclas (seguidas de Enter): Enter = roda | p = pula | v = volta um passo
                             r = repete o último passo rodado | l = lista | q = sai
@@ -584,48 +627,44 @@ if [[ -n "$_demo_slide" ]]; then
   fi
 fi
 
-if [[ "$_demo_mode" == dry ]]; then
-  _demo_rule "$_demo_ch_heavy" "$C_YELLOW"
-  printf ' %sMODO ENSAIO (--dry-run): nada será executado.%s\n' "$C_YELLOW$C_BOLD" "$C_RESET"
-  printf ' Raiz do repositório: %s\n' "$REPO_ROOT"
-  _demo_rule "$_demo_ch_heavy" "$C_YELLOW"
-  for (( _i = _demo_start; _i < S_TOTAL; _i++ )); do
-    _demo_show_step "$_i"
-    _demo_next_line "$((_i + 1))"
-  done
-  exit 0
-fi
-
 # ---------------------------------------------------------------------------
-# Modo guiado
+# Modo guiado (e modo ensaio --dry-run)
 # ---------------------------------------------------------------------------
 trap _demo_cleanup EXIT
 trap 'exit 143' TERM
 trap 'exec </dev/null >/dev/null 2>&1; exit 129' HUP # terminal fechado
 trap _demo_on_int_menu INT
 
-_demo_rule "$_demo_ch_heavy" "$C_BLUE"
-printf ' %sRoteiro guiado da demo · Kubernetes e alta disponibilidade (G3)%s\n' "$C_BOLD" "$C_RESET"
-printf ' Raiz do repositório: %s\n' "$REPO_ROOT"
-printf ' %sEnter roda o passo mostrado; p pula, v volta, r repete o último, l lista, q sai.%s\n' "$C_DIM" "$C_RESET"
-printf ' %sCtrl+C durante um comando para só aquele comando.%s\n' "$C_DIM" "$C_RESET"
-_demo_rule "$_demo_ch_heavy" "$C_BLUE"
-
-if ! command -v kubectl >/dev/null 2>&1; then
-  _demo_err "ERRO: kubectl não encontrado no PATH."
-  exit 1
-fi
-_demo_ctx="$(kubectl config current-context 2>/dev/null || true)"
-if [[ "$_demo_ctx" == "minikube" ]]; then
-  printf ' Contexto do kubectl: %s%s%s\n' "$C_GREEN$C_BOLD" "$_demo_ctx" "$C_RESET"
+if [[ "$_demo_mode" == dry ]]; then
+  _demo_rule "$_demo_ch_heavy" "$C_YELLOW"
+  printf ' %sMODO ENSAIO (--dry-run): nada será executado.%s\n' "$C_YELLOW$C_BOLD" "$C_RESET"
+  printf ' Raiz do repositório: %s\n' "$REPO_ROOT"
+  printf ' %sEnter simula o passo mostrado; p pula, v volta, r repete o último, l lista, q sai.%s\n' "$C_DIM" "$C_RESET"
+  _demo_rule "$_demo_ch_heavy" "$C_YELLOW"
 else
-  _demo_warn "ATENÇÃO: o contexto do kubectl é '${_demo_ctx:-nenhum}', não 'minikube'."
-  _demo_warn "Os comandos do roteiro vão alterar ESSE cluster."
-  _demo_ask "Continuar mesmo assim? s = sim | qualquer outra tecla = sair"
-  case "$_demo_key" in
-    s|sim) ;;
-    *) _demo_quit ;;
-  esac
+  _demo_rule "$_demo_ch_heavy" "$C_BLUE"
+  printf ' %sRoteiro guiado da demo · Kubernetes e alta disponibilidade (G3)%s\n' "$C_BOLD" "$C_RESET"
+  printf ' Raiz do repositório: %s\n' "$REPO_ROOT"
+  printf ' %sEnter roda o passo mostrado; p pula, v volta, r repete o último, l lista, q sai.%s\n' "$C_DIM" "$C_RESET"
+  printf ' %sCtrl+C durante um comando para só aquele comando.%s\n' "$C_DIM" "$C_RESET"
+  _demo_rule "$_demo_ch_heavy" "$C_BLUE"
+
+  if ! command -v kubectl >/dev/null 2>&1; then
+    _demo_err "ERRO: kubectl não encontrado no PATH."
+    exit 1
+  fi
+  _demo_ctx="$(kubectl config current-context 2>/dev/null || true)"
+  if [[ "$_demo_ctx" == "minikube" ]]; then
+    printf ' Contexto do kubectl: %s%s%s\n' "$C_GREEN$C_BOLD" "$_demo_ctx" "$C_RESET"
+  else
+    _demo_warn "ATENÇÃO: o contexto do kubectl é '${_demo_ctx:-nenhum}', não 'minikube'."
+    _demo_warn "Os comandos do roteiro vão alterar ESSE cluster."
+    _demo_ask "Continuar mesmo assim? s = sim | qualquer outra tecla = sair"
+    case "$_demo_key" in
+      s|sim) ;;
+      *) _demo_quit ;;
+    esac
+  fi
 fi
 
 _demo_cur=$_demo_start
@@ -641,7 +680,14 @@ while true; do
       ''|q) _demo_quit ;;
       v) _demo_cur=$((S_TOTAL - 1)) ;;
       r)
-        if (( _demo_last_run >= 0 )); then _demo_run_step "$_demo_last_run"; else _demo_warn "Nenhum passo rodado ainda."; fi ;;
+        if (( _demo_last_run >= 0 )); then
+          _demo_info "Repetindo: $(_demo_label "$_demo_last_run")"
+          _demo_run_step "$_demo_last_run"
+          _demo_pause_after_step
+        else
+          _demo_warn "Nenhum passo rodado ainda."
+        fi
+        ;;
       l) _demo_list -1 ;;
       *) _demo_warn "Opção inválida: $_demo_key" ;;
     esac
@@ -652,11 +698,11 @@ while true; do
   _demo_ask "Enter = rodar | p = pular | v = voltar | r = repetir o último | l = lista | q = sair"
   case "$_demo_key" in
     '')
-      [[ "${S_SLIDE[$_demo_cur]}" == 16 ]] && _demo_hpa_used=1
+      [[ "$_demo_mode" != dry && "${S_SLIDE[$_demo_cur]}" == 16 ]] && _demo_hpa_used=1
       _demo_run_step "$_demo_cur"
       _demo_last_run=$_demo_cur
       _demo_cur=$((_demo_cur + 1))
-      _demo_next_line "$_demo_cur"
+      _demo_pause_after_step
       ;;
     p)
       S_STATUS[_demo_cur]=pulado
@@ -665,7 +711,6 @@ while true; do
         _demo_warn "A carga do slide 16 continua rodando; ela será parada ao sair do guia."
       fi
       _demo_cur=$((_demo_cur + 1))
-      _demo_next_line "$_demo_cur"
       ;;
     v)
       if (( _demo_cur > 0 )); then
@@ -679,7 +724,7 @@ while true; do
       if (( _demo_last_run >= 0 )); then
         _demo_info "Repetindo: $(_demo_label "$_demo_last_run")"
         _demo_run_step "$_demo_last_run"
-        _demo_next_line "$_demo_cur"
+        _demo_pause_after_step
       else
         _demo_warn "Nenhum passo rodado ainda; Enter roda o passo mostrado."
       fi

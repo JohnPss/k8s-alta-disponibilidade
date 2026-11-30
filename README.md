@@ -13,7 +13,7 @@ Subir num cluster Kubernetes local (Minikube) uma API web com 3 réplicas expost
 - [Cronograma](docs/CRONOGRAMA.md): fluxo das fases e Gantt
 - [Contratos](docs/CONTRATOS.md): nomes, portas, variáveis e formatos que todos seguem
 - [Fluxo de trabalho](docs/FLUXO.md): como pegar uma tarefa, abrir PR, quem revisa quem
-- [Demo guiada no terminal](scripts/demo.sh): `./scripts/demo.sh` mostra cada comando do roteiro de falas, roda com Enter e já exibe o próximo (`--list`, `--dry-run`, ou um slide: `./scripts/demo.sh 12`)
+- [Demo guiada no terminal](scripts/demo.sh): `./scripts/demo.sh` mostra cada comando do roteiro de falas, roda com Enter, pausa no resultado e só exibe o próximo ao apertar Enter (`--list`, `--dry-run`, ou um slide: `./scripts/demo.sh 12`)
 - [Kanban e linha do tempo (GitHub Project)](https://github.com/users/JohnPss/projects/1)
 
 ## Estrutura
