@@ -85,7 +85,7 @@ kubectl logs -n ha-demo deployment/api -c wait-for-postgres --tail=12
 
 ## 10 — Lucas · Bilheteria e balanceamento (15:00–19:00)
 
-**Fala de abertura:** “Esta página é um painel de observação. As letras A, B e C são apelidos locais para as cópias que a página descobriu; o nome técnico do pod aparece abaixo. As letras nas respostas recentes indicam qual cópia respondeu. Uma página aberta já gera visitas ao banco. Vou gerar pedidos pelo terminal para vermos a distribuição pelo mesmo endereço.”
+**Fala de abertura:** “Esta página é um painel de observação. As letras A, B e C são apelidos locais para as cópias que a página descobriu; o nome técnico do pod aparece abaixo. As cores e letras nas respostas recentes indicam qual cópia respondeu. Uma página aberta já gera visitas ao banco. Vou gerar pedidos pelo terminal para vermos a distribuição pelo mesmo endereço.”
 
 **No `./scripts/demo.sh` (Passo 3 de 8 — Bilheteria e balanceamento):**
 
@@ -95,7 +95,7 @@ URL=$(minikube service api -n ha-demo --url)
 INTERVAL=0.4 ./scripts/traffic.sh
 ```
 
-**O que fazer:** mostre o painel aberto, depois o terminal. Deixe o script imprimir aproximadamente 20 linhas e pressione `Ctrl+C`. Esse comando fica rodando até ser interrompido; o `Ctrl+C` encerra só o tráfego, não a API. A variável `URL` precisa ser definida neste terminal, pois variáveis de shell não passam automaticamente para outro terminal.
+**O que fazer:** mostre o painel aberto, depois o terminal. Deixe o script imprimir aproximadamente 20 linhas e pressione `Ctrl+C`. Esse comando fica rodando até ser interrompido; o `Ctrl+C` encerra só o tráfego, não a API. O `./scripts/demo.sh` já executa tudo no mesmo shell, mantendo a variável `URL` automaticamente.
 
 **Resultado esperado:** a coluna `POD` mostra nomes de mais de uma cópia ao longo dos pedidos e a coluna `VISITAS` tende a crescer. Não há ordem fixa nem divisão exatamente igual. Se aparecer `FALHA`, identifique a falha observada; não a apague da explicação. O painel pode mostrar menos cópias por alguns segundos porque conta respostas recentes, não consulta o inventário do Kubernetes.
 
@@ -122,7 +122,7 @@ kubectl get pods -n ha-demo -l app=api
 
 **O que fazer:** mostre o nome escolhido antes de apagar. Depois compare esse nome com os três nomes finais. O `rollout status` aguarda o Deployment voltar ao estado desejado; se der timeout, use `kubectl get pods -n ha-demo` para mostrar o estado real e siga a apresentação.
 
-**Resultado esperado:** o pod apagado entra em `Terminating`, outro pod surge com nome diferente e o Deployment volta a `3/3` prontos. A reposição medida anteriormente levou 7,57 ± 1,54 s em cinco rodadas; não é um prazo garantido para esta execução.
+**Resultado esperado:** o pod apagado entra em `Terminating`, outro pod surge com nome diferente e o Deployment volta a `3/3` prontos. No painel web, o cartão do pod removido fica riscado com o selo `SAIU`, e a nova cópia entra em uma cor nova com o selo `NOVO`. A reposição medida anteriormente levou 7,57 ± 1,54 s em cinco rodadas; não é um prazo garantido para esta execução.
 
 **Fala depois:** “O nome removido desapareceu e outro apareceu; voltamos a três cópias prontas. A medição do slide é histórica, feita em cinco rodadas.”
 
