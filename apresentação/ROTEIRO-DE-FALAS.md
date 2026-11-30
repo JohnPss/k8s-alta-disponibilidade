@@ -16,10 +16,9 @@
 
 ## Preparação antes de iniciar o cronômetro
 
-**Responsável pelo computador:** executar este bloco no terminal principal, antes da apresentação. Todos os blocos seguintes presumem que esse terminal está na raiz do repositório. Se outro terminal for aberto, repita apenas o `cd` nele. Confira o contexto antes de alterar o cluster.
+**Responsável pelo computador:** inicie o roteiro guiado no terminal com `./scripts/demo.sh` (ele entra sozinho na raiz do repositório, confere o contexto `minikube` e percorre os **8 passos essenciais** da demonstração; use `./scripts/demo.sh --dry-run` para ensaiar sem cluster). Antes do cronômetro, execute o **Passo 1 de 8** (comandos de referência abaixo):
 
 ```bash
-cd "/home/lucas-roseno/CEFET/6 periodo/Sistemas operacionais/k8s-alta-disponibilidade"
 kubectl config current-context
 kubectl get nodes
 kubectl get pods -n ha-demo
@@ -29,7 +28,7 @@ printf 'URL da API: %s\n' "$URL"
 kubectl get deployment api -n ha-demo -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].image}{"\n"}'
 ```
 
-**O que conferir:** o contexto deve ser o Minikube pretendido, o nó deve estar `Ready`, três pods da API e `postgres-0` devem estar prontos. `kubectl get hpa` pode dizer `No resources found`: é o estado desejado antes da escala manual. A imagem declarada no repositório consultado é `api:1.6`; confirme o que está implantado antes de falar sobre versões. Se o cluster não estiver pronto, prepare-o **antes** de iniciar o cronômetro com `./scripts/setup-cluster.sh` e `./scripts/deploy.sh`; a preparação inicial das imagens pode exigir internet. Abra o painel no navegador pela URL impressa. Deixe um segundo terminal disponível para as demos que precisam de acompanhamento. Nunca use `scripts/reset.sh` durante a apresentação, pois ele remove o namespace e pode descartar o PVC.
+**O que conferir:** o contexto deve ser o Minikube pretendido, o nó deve estar `Ready`, três pods da API e `postgres-0` devem estar prontos. `kubectl get hpa` pode dizer `No resources found`: é o estado desejado antes da escala manual. A imagem declarada no repositório consultado é `api:1.6`; confirme o que está implantado antes de falar sobre versões. Se o cluster não estiver pronto, prepare-o **antes** de iniciar o cronômetro com `./scripts/setup-cluster.sh` e `./scripts/deploy.sh`; a preparação inicial das imagens pode exigir internet. Abra o painel no navegador pela URL impressa. Nunca use `scripts/reset.sh` durante a apresentação, pois ele remove o namespace e pode descartar o PVC.
 
 ## 1 — Thallys · Abertura (00:00–00:45)
 
@@ -69,7 +68,7 @@ kubectl get deployment api -n ha-demo -o jsonpath='{.spec.template.spec.containe
 
 **Fala de abertura:** “Agora saímos do desenho e consultamos o cluster. ‘Declarativo’ significa escrever nos arquivos o estado que queremos, em vez de criar cada contêiner manualmente. Vou confirmar que o nó está pronto, aplicar os manifestos e conferir os recursos.”
 
-**Cole no terminal principal, na raiz do repositório:**
+**No `./scripts/demo.sh` (Passo 2 de 8 — Deploy declarativo):**
 
 ```bash
 kubectl get nodes -o wide
@@ -88,7 +87,7 @@ kubectl logs -n ha-demo deployment/api -c wait-for-postgres --tail=12
 
 **Fala de abertura:** “Esta página é um painel de observação. As letras A, B e C são apelidos locais para as cópias que a página descobriu; o nome técnico do pod aparece abaixo. As letras nas respostas recentes indicam qual cópia respondeu. Uma página aberta já gera visitas ao banco. Vou gerar pedidos pelo terminal para vermos a distribuição pelo mesmo endereço.”
 
-**Cole no terminal principal:**
+**No `./scripts/demo.sh` (Passo 3 de 8 — Bilheteria e balanceamento):**
 
 ```bash
 kubectl get pods -n ha-demo -l app=api
@@ -106,11 +105,11 @@ INTERVAL=0.4 ./scripts/traffic.sh
 
 **Fala:** “A regra do Deployment continua sendo ‘três cópias’. Um controlador observa a diferença entre o pedido e a realidade e tenta corrigi-la: esse é o control loop. Há também verificações de saúde com papéis distintos. O initContainer espera o banco na partida. A readiness decide se um pod já pode entrar no Service. A liveness verifica se o contêiner continua vivo e pode provocar seu reinício. Pensem em três perguntas: ‘já posso abrir este guichê?’, ‘ele está atendendo?’ e ‘precisa reiniciar o atendente?’. Se o banco cair depois que a API iniciou, as cópias existentes podem responder em modo degradado; novas cópias ainda esperam a porta do banco no initContainer.”
 
-## 12 — João Pedro · Remover pod e testar liveness (20:45–23:45)
+## 12 — João Pedro · Remover pod (20:45–23:45)
 
 **Fala antes da exclusão:** “Vou apagar **um pod**, não o Deployment. Como o pedido continua sendo três, o ReplicaSet cria outro pod com nome novo. Os dois restantes podem continuar atendendo durante essa troca, mas uma falha HTTP pontual é possível.”
 
-**Demo A — cole no terminal principal:**
+**No `./scripts/demo.sh` (Passo 4 de 8 — Remover um pod):**
 
 ```bash
 kubectl get deployment api -n ha-demo
@@ -127,47 +126,17 @@ kubectl get pods -n ha-demo -l app=api
 
 **Fala depois:** “O nome removido desapareceu e outro apareceu; voltamos a três cópias prontas. A medição do slide é histórica, feita em cinco rodadas.”
 
-**Demo B — só se houver tempo; cole no mesmo terminal:**
-
-```bash
-URL=$(minikube service api -n ha-demo --url)
-curl -sS -X POST "$URL/api/crash"
-kubectl get pods -n ha-demo -l app=api
-```
-
-**O que fazer e esperar:** a rota marca **a cópia que recebeu o POST** como não saudável. Aguarde cerca de 15 a 30 segundos e repita `kubectl get pods -n ha-demo -l app=api`. A coluna `RESTARTS` deve aumentar no mesmo pod. Ao contrário da Demo A, liveness reinicia o contêiner dentro do pod. Se não houver tempo para esperar, explique a distinção sem afirmar que o reinício foi observado ao vivo.
-
 ## 13 — João Pedro · Atualização gradual e reversão (23:45–26:00)
 
 **Fala:** “Atualizar é outro tipo de mudança. O Deployment foi configurado com `maxSurge: 1` e `maxUnavailable: 0`. Com três cópias desejadas, ele pode criar uma quarta temporária e espera a nova ficar pronta antes de retirar uma antiga. É como reformar um guichê por vez enquanto os outros trabalham. Essa configuração busca manter três pods disponíveis, mas não é prova de zero falhas para todo cliente ou de alta disponibilidade do nó.”
 
-**Demo condicional — cole no terminal principal:**
-
-```bash
-ATUAL=$(kubectl get deployment api -n ha-demo -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].image}')
-printf 'Imagem atual: %s\n' "$ATUAL"
-minikube image ls | grep -E 'api:1\.[67]'
-if [ "$ATUAL" = 'api:1.6' ]; then OUTRA='api:1.7'; elif [ "$ATUAL" = 'api:1.7' ]; then OUTRA='api:1.6'; else OUTRA=''; fi
-if [ -n "$OUTRA" ] && minikube image ls | grep -Fq "$OUTRA"; then
-  kubectl set image deployment/api api="$OUTRA" -n ha-demo
-  kubectl rollout status deployment/api -n ha-demo --timeout=90s
-  kubectl rollout undo deployment/api -n ha-demo
-  kubectl rollout status deployment/api -n ha-demo --timeout=90s
-  kubectl get deployment api -n ha-demo -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].image}{"\n"}'
-else
-  printf 'Demonstração de troca omitida: imagem alternativa não confirmada no cache.\n'
-fi
-```
-
-**O que fazer:** só narre a troca se o bloco de fato executar `kubectl set image`. A primeira consulta mostra a imagem atual; o segundo comando verifica as imagens disponíveis no Minikube. O bloco escolhe a outra tag, espera a atualização e desfaz a alteração. Se a imagem alternativa não estiver no cache, ele não altera o Deployment. Se o rollout falhar, verifique `kubectl get pods -n ha-demo` e recupere a versão anterior com `kubectl rollout undo deployment/api -n ha-demo` antes de prosseguir.
-
-**Resultado esperado:** com as duas imagens preparadas, aparecem pods novos durante o rollout, a operação termina e a última linha volta à tag inicial. Sem a segunda imagem, aparece a mensagem de omissão; apresente apenas o conceito. Não trate `APP_VERSION` mostrado no painel como prova da tag da imagem.
+**Ação:** apresentação teórica pelo slide (sem comandos no terminal).
 
 ## 14 — João Pedro · Política de rede (26:00–28:00)
 
 **Fala:** “A NetworkPolicy funciona como uma portaria para a porta do banco. Primeiro testamos uma cópia autorizada: ela deve conseguir abrir conexão com o PostgreSQL. Depois tentamos um pod sem o rótulo `app=api`: ele deve sofrer bloqueio. A comparação é importante. Um timeout sozinho também poderia ser um banco fora do ar.”
 
-**Cole no terminal principal:**
+**No `./scripts/demo.sh` (Passo 5 de 8 — Política de rede):**
 
 ```bash
 kubectl get pod postgres-0 -n ha-demo
@@ -185,7 +154,7 @@ kubectl run intruso --rm -i --restart=Never -n ha-demo --image=busybox:1.36 --im
 
 **Fala:** “Agora não estamos repondo uma falha. Estamos pedindo **sete cópias adicionais** para um pico. Antes, confirmamos que o HPA não está controlando a quantidade; ele poderia desfazer uma escala manual com CPU baixa.”
 
-**Demo de subida — cole no terminal principal:**
+**No `./scripts/demo.sh` (Passo 6 de 8 — Escala manual: subida de 3 para 10):**
 
 ```bash
 kubectl delete hpa api -n ha-demo --ignore-not-found
@@ -200,7 +169,7 @@ kubectl get pods -n ha-demo -l app=api
 
 **Resultado esperado:** dez pods da API prontos e o Service preservando o mesmo endereço. Se o timeout de 90 segundos ocorrer, mostre `kubectl get pods -n ha-demo -l app=api` e diga quantos estão prontos de fato. A média histórica de 6,82 ± 0,21 s não é promessa de duração ao vivo.
 
-**Volta para três — cole antes do slide 16:**
+**No `./scripts/demo.sh` (Passo 7 de 8 — Escala manual: volta para 3):**
 
 ```bash
 kubectl scale deployment api -n ha-demo --replicas=3
@@ -208,55 +177,21 @@ kubectl rollout status deployment/api -n ha-demo --timeout=90s
 kubectl get deployment api -n ha-demo
 ```
 
-**Resultado esperado:** `READY 3/3`. **Fala:** “Volto ao ponto de partida para que a próxima escala seja atribuída ao HPA, não à ordem manual que acabamos de executar.”
+**Resultado esperado:** `READY 3/3`. **Fala:** “Volto ao ponto de partida para deixar o cluster pronto para o próximo teste.”
 
 ## 16 — Ahmed · CPU, teste de carga e HPA (30:15–32:00)
 
-**Fala:** “Cópias também consomem recursos. `kubectl top` mostra CPU e memória observadas, se o metrics-server estiver disponível. O HPA é um controlador opcional que consulta a CPU e ajusta a quantidade entre três e dez. O alvo de 50% é calculado em relação à CPU **reservada por pod**, não à metade do computador.”
+**Fala:** “Cópias também consomem recursos. `kubectl top` mostra CPU e memória observadas, se o metrics-server estiver disponível. O HPA é um controlador opcional que consulta a CPU e ajusta a quantidade entre três e dez. O alvo de 50% é calculado em relação à CPU **reservada por pod**, não à metade do computador. Como o HPA pode levar minutos para atualizar métricas e ajustar as réplicas, o slide traz o registro histórico da subida sob carga e da redução posterior, obtido nos ensaios do grupo.”
 
-**Terminal principal — cole primeiro:**
+**Ação:** apresentação teórica pelo registro histórico no slide (sem comandos no terminal).
 
-```bash
-kubectl top pods -n ha-demo
-kubectl apply -f extras/50-hpa.yaml
-kubectl get hpa -n ha-demo
-```
-
-**O que fazer e esperar:** a primeira linha mostra uso observado de CPU e memória; a segunda cria o HPA; a terceira deve mostrar alvo `50%`, mínimo 3 e máximo 10. Se `kubectl top` disser que métricas não estão disponíveis, não prometa escala automática nesta execução.
-
-**Segundo terminal — entre na pasta e cole; deixe rodando:**
-
-```bash
-cd "/home/lucas-roseno/CEFET/6 periodo/Sistemas operacionais/k8s-alta-disponibilidade"
-./scripts/load-hpa.sh
-```
-
-**Terminal principal — acompanhe com uma consulta curta:**
-
-```bash
-kubectl get hpa -n ha-demo
-kubectl get deployment api -n ha-demo
-kubectl top pods -n ha-demo
-```
-
-**O que fazer e esperar:** o script do segundo terminal cria o pod `load` e gera chamadas de CPU. O HPA pode levar minutos para atualizar métricas e aumentar as réplicas; dentro da janela do slide, talvez só seja possível mostrar o início da carga. O slide contém um registro histórico de subida e redução. Diga claramente qual resultado é ao vivo e qual veio do registro anterior. Não descreva uma redução manual como ação do HPA.
-
-**Encerramento — pressione `Ctrl+C` no segundo terminal e cole no principal:**
-
-```bash
-kubectl delete hpa api -n ha-demo --ignore-not-found
-kubectl scale deployment api -n ha-demo --replicas=3
-kubectl rollout status deployment/api -n ha-demo --timeout=90s
-kubectl get deployment api -n ha-demo
-```
-
-**Resultado esperado:** o script remove o pod de carga ao receber `Ctrl+C`; o Deployment volta a `3/3`. Se o pod `load` permanecer, remova-o com `kubectl delete pod load -n ha-demo --ignore-not-found`. **Transição:** “Bernardo vai mostrar que trocar o processo do banco é diferente de apagar seus dados.”
+**Transição:** “Bernardo vai mostrar que trocar o processo do banco é diferente de apagar seus dados.”
 
 ## 17 — Bernardo · Queda do PostgreSQL (32:00–34:00)
 
 **Fala:** “O PostgreSQL é o livro de registros da analogia. Vou anotar a quantidade de linhas já gravadas e a identidade do PVC, apagar apenas o pod `postgres-0` e comparar depois. O StatefulSet recria o pod com o mesmo nome e associa o mesmo volume. Durante a queda, a API pode continuar respondendo, mas uma visita não gravada nesse intervalo não deve ser anunciada como venda concluída.”
 
-**Cole o bloco inteiro no mesmo terminal principal:**
+**No `./scripts/demo.sh` (Passo 8 de 8 — Queda do PostgreSQL):**
 
 ```bash
 ANTES=$(kubectl exec -n ha-demo postgres-0 -- psql -U app -d appdb -tAc 'SELECT count(*) FROM visits;')
@@ -297,7 +232,7 @@ printf 'Depois: %s visitas; PVC UID: %s\n' "$DEPOIS" "$PVC_DEPOIS"
 
 ## Se a demonstração atrasar
 
-Não tente recuperar o cronograma apagando o PVC. No slide 9, mostre `kubectl get pods,svc,pvc -n ha-demo` e diga o estado observado. Nos slides 12 e 15, dê prioridade à exclusão de um pod e à escala manual de três para dez; são as demonstrações centrais. Corte primeiro a espera do HPA e a troca de imagem do slide 13. Se algum resultado não aparecer, mostre a evidência histórica do deck com essa identificação explícita e prossiga. Os horários do print reservam os 40 minutos para apresentação e demo; a arguição começa depois.
+Não tente recuperar o cronograma apagando o PVC. No slide 9, mostre `kubectl get pods,svc,pvc -n ha-demo` e diga o estado observado. Nos slides 12 e 15, dê prioridade à exclusão de um pod e à escala manual de três para dez; são as demonstrações centrais. Se algum resultado não aparecer, mostre a evidência histórica do deck com essa identificação explícita e prossiga. Os horários do print reservam os 40 minutos para apresentação e demo; a arguição começa depois.
 
 ## Fontes técnicas usadas na revisão
 
